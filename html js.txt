@@ -1,14 +1,83 @@
-<div id="chat-container"></div>
-<script>
-const API_URL = "https://mychatbotserver.com/api/chat";
-
-async function sendMessage(message) {
-    const response = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message })
-    });
-    const data = await response.json();
-    console.log(data.reply);
+<style>
+#prime-container {
+  max-width: 420px;
+  margin: 16px auto;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  padding: 12px;
+  font-family: Arial, sans-serif;
+  background: #fff;
 }
+#prime-container input {
+  width: calc(100% - 90px);
+  padding: 8px;
+  margin-right: 8px;
+  box-sizing: border-box;
+}
+#prime-container button {
+  padding: 8px 12px;
+}
+#prime-result { margin-top: 12px; font-weight: bold; }
+#prime-error { margin-top: 8px; color: red; }
+</style>
+
+<div id="prime-container">
+  <label for="number-input">Enter an integer:</label><br>
+  <input id="number-input" type="text" placeholder="e.g. 17" />
+  <button id="check-btn">Check</button>
+  <div id="prime-result" aria-live="polite"></div>
+  <div id="prime-error" role="alert"></div>
+</div>
+
+<script>
+const API_URL = "https://your-flask-server.example.com/api/isprime"; // <-- CHANGE this
+
+function showResult(text){ document.getElementById('prime-result').textContent = text; }
+function showError(text){ document.getElementById('prime-error').textContent = text; setTimeout(()=> showError(''), 5000); }
+
+document.getElementById('check-btn').addEventListener('click', async () => {
+  const input = document.getElementById('number-input');
+  const raw = input.value.trim();
+  showResult('');
+  showError('');
+  if (!raw) { showError('Please type a number.'); return; }
+
+  // Basic client-side validation: allow optional + or - and digits only
+  if (!/^[-+]?\d+$/.test(raw)) { showError('Please enter a valid integer (no decimals).'); return; }
+
+  showResult('Checking…');
+
+  try {
+    const resp = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ number: raw })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(()=>({message: 'Server error'}));
+      showResult('');
+      showError(err.message || 'Server returned an error.');
+      return;
+    }
+
+    const data = await resp.json();
+    if (data.error) {
+      showResult('');
+      showError(data.message || 'Invalid response from server.');
+      return;
+    }
+
+    if (data.is_prime) {
+      showResult(${data.number} is PRIME 🎉);
+    } else {
+      const extra = data.smallest_divisor ? ` (divisible by ${data.smallest_divisor})` : '';
+      showResult(${data.number} is NOT prime${extra});
+    }
+  } catch (e) {
+    console.error(e);
+    showResult('');
+    showError('Could not reach the server. Check the API URL and CORS settings.');
+  }
+});
 </script>
